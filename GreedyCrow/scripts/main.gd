@@ -13,7 +13,7 @@ const MAP_CHUNK_SCENE: PackedScene = preload("res://scenes/map_chunk.tscn")
 const LAVA_SCENE: PackedScene = preload("res://scenes/rising_lava.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/characters/crow.tscn")
 const GAME_OVER_SCENE: PackedScene = preload("res://scenes/ui/game_over.tscn")
-
+@export var use_climb_map:= true
 @export var chunk_width: int = 200 # X Map Size
 @export var chunk_height: int = 300 # Y Map Size
 
@@ -26,10 +26,19 @@ const GAME_OVER_SCENE: PackedScene = preload("res://scenes/ui/game_over.tscn")
 var highest_y_pixel: float = -20.0
 
 func _ready() -> void:
+	if not use_climb_map:
+		_start_original()
+		return
+	for old in [$Ground, $Barriers, $Spawn, $DebugCamera, $BackgroundLayer, $HUD]:
+		old.process_mode = Node.PROCESS_MODE_DISABLED
+		old.queue_free()
+	_start_climb()
+func _start_climb() -> void:
+	print("Climb ready")
+func _start_original() -> void:
 	spawn_next_chunk()
 	start_lava()
 	spawn_player()
-	
 func spawn_next_chunk() -> TileMapLayer:
 	# Ground
 	generate_ground()
