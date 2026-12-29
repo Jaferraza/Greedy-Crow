@@ -15,6 +15,7 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/characters/crow.tscn")
 const GAME_OVER_SCENE: PackedScene = preload("res://scenes/ui/game_over.tscn")
 const Layout = preload("res://scripts/helpers/map_layout.gd")
 const Ledge = preload("res://scripts/helpers/ledge.gd")
+const View = preload("res://scenes/ui/map_view.gd")
 @export var use_climb_map:= true
 @export var chunk_width: int = 200 # X Map Size
 @export var chunk_height: int = 300 # Y Map Size
