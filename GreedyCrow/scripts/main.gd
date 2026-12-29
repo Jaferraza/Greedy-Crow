@@ -14,6 +14,7 @@ const LAVA_SCENE: PackedScene = preload("res://scenes/rising_lava.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/characters/crow.tscn")
 const GAME_OVER_SCENE: PackedScene = preload("res://scenes/ui/game_over.tscn")
 const Layout = preload("res://scripts/helpers/map_layout.gd")
+const Ledge = preload("res://scripts/helpers/ledge.gd")
 @export var use_climb_map:= true
 @export var chunk_width: int = 200 # X Map Size
 @export var chunk_height: int = 300 # Y Map Size
@@ -35,7 +36,19 @@ func _ready() -> void:
 		old.queue_free()
 	_start_climb()
 func _start_climb() -> void:
-	print("Climb ready")
+	var camera := Camera2D.new()
+	camera.position = Vector2(480, -82)
+	camera.zoom	 = Vector2.ONE * get_viewport_rect().size.x / 1080.0
+	add_child(camera)
+	camera.make_current()
+	var count := 0
+	for n in range(2):
+		for entry in Layout.row(n, 42):
+			var pad := Ledge.new()
+			pad.build(n, entry, false, 0.0)
+			add_child(pad)
+			count += 1
+	print("Ledges ", count)
 func _start_original() -> void:
 	spawn_next_chunk()
 	start_lava()
