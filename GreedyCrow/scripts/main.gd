@@ -49,6 +49,7 @@ func _ready() -> void:
 	for old in [$Ground, $Barriers, $Spawn, $DebugCamera, $BackgroundLayer, $HUD]:
 		old.process_mode = Node.PROCESS_MODE_DISABLED
 		old.queue_free()
+	_start_climb()
 
 func _start_original() -> void:
 	spawn_next_chunk()
