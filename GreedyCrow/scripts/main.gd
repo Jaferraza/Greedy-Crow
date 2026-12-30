@@ -16,18 +16,32 @@ const GAME_OVER_SCENE: PackedScene = preload("res://scenes/ui/game_over.tscn")
 const Layout = preload("res://scripts/helpers/map_layout.gd")
 const Ledge = preload("res://scripts/helpers/ledge.gd")
 const View = preload("res://scenes/ui/map_view.gd")
+const LAVA = preload("res://assets/images/tiles/lava.png")
 @export var use_climb_map:= true
 @export var chunk_width: int = 200 # X Map Size
 @export var chunk_height: int = 300 # Y Map Size
-
+@export var map_seed := 42
+@export var endless := false
+@export var rising := true
 @onready var left_barrier: CollisionShape2D = $Barriers/Left
 @onready var right_barrier: CollisionShape2D = $Barriers/Right
 @onready var player_spawn: CollisionShape2D = $Spawn/Player
 @onready var chunk_spawn: CollisionShape2D = $Spawn/Chunk
 @onready var ground: TileMapLayer = $Ground
-
+@export_range(0,210) var start_floor := 0
+@export_enum("Easy", "Normal", "Hard") var difficulty := 1
 var highest_y_pixel: float = -20.0
-
+var crow: CharacterBody2D
+var cam: Camera2D
+var back: View
+var strip: View
+var rows := {}
+var best := 0
+var surface := 0.0
+var clock := 0.0
+var peak := 0.0
+var started := false
+var finished := false
 func _ready() -> void:
 	if not use_climb_map:
 		_start_original()
@@ -35,21 +49,7 @@ func _ready() -> void:
 	for old in [$Ground, $Barriers, $Spawn, $DebugCamera, $BackgroundLayer, $HUD]:
 		old.process_mode = Node.PROCESS_MODE_DISABLED
 		old.queue_free()
-	_start_climb()
-func _start_climb() -> void:
-	var camera := Camera2D.new()
-	camera.position = Vector2(480, -82)
-	camera.zoom	 = Vector2.ONE * get_viewport_rect().size.x / 1080.0
-	add_child(camera)
-	camera.make_current()
-	var count := 0
-	for n in range(2):
-		for entry in Layout.row(n, 42):
-			var pad := Ledge.new()
-			pad.build(n, entry, false, 0.0)
-			add_child(pad)
-			count += 1
-	print("Ledges ", count)
+
 func _start_original() -> void:
 	spawn_next_chunk()
 	start_lava()
@@ -158,3 +158,72 @@ func _game_won(win: bool) -> void:
 func center_node(node: Control) -> void:
 	node.set_anchors_preset(Control.PRESET_CENTER)
 	node.position = (get_viewport_rect().size - node.size) / 2.0
+
+func stream() -> void:
+	var lo := best
+	var hi := best + 8 if endless else mini(Layout.LAST, best + 8)
+	for n in rows.keys():
+		if n > lo:
+			for old in rows[n]:
+				old.queue_free()
+			rows.erase(n)
+	for n in range(lo, hi + 1):
+		if rows.has(n):
+			continue
+		rows[n] = []
+		for entry in Layout.row(n, map_seed, difficulty, endless):
+			var pad := Ledge.new()
+			pad.build(n, entry, endless, clock)
+			add_child(pad)
+			pad.set_physics_process(started)
+			rows[n].append(pad)
+
+func follow(dt: float) -> void:
+	var size_px := get_viewport_rect().size
+	cam.zoom = Vector2.ONE * size_px.x / 1080.0
+	var height := size_px.y / cam.zoom.y
+	var feet := crow.position.y + 23.8
+	var target := minf(-best * Layout.STEP, feet + 213)
+	peak == lerpf(peak, minf(peak, target), minf(1, dt * 10))
+	cam.position = Vector2(480, maxf(peak, feet - height * 0.12) - height * 0.226)
+	for panel in [back, strip]:
+		panel.level = best
+		panel.endless = endless
+		panel.clock = clock
+		panel.camera_y = peak
+		panel.queue_redraw()
+	queue_redraw()
+
+func _draw() -> void:
+	if not use_climb_map:
+		return
+	draw_rect(Rect2(-60, surface, 1080, 1200), Color("df3514"))
+	for i in 11:
+		draw_texture_rect(LAVA, Rect2(i * 105 - 60, surface, 105, 26), false)
+
+func _start_climb() -> void:
+	cam = Camera2D.new()
+	back = View.new()
+	strip = View.new()
+	best = start_floor
+	peak = -best * Layout.STEP
+	surface = peak + (185 if best == 200 and not endless else 160)
+	stream()
+	crow = PLAYER_SCENE.instantiate()
+	crow.position = rows[best][0].home - Vector2(0, 24)
+	crow.scale = Vector2.ONE * 1.4
+	crow.z_index = 2
+	add_child(crow)
+	crow.set_physics_process(false)
+	crow.get_node("Pivot/AnimatedSprite2D").play("Idle")
+	crow.velocity.y = -900
+	add_child(cam)
+	cam.make_current()
+	strip.hud = true
+	for panel in [back, strip]:
+		var canvas := CanvasLayer.new()
+		canvas.layer = 5 if panel == strip else -5
+		add_child(canvas)
+		canvas.add_child(panel)
+	follow(1.0)
+	process_physics_priority = 10
