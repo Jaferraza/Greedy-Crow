@@ -228,3 +228,64 @@ func _start_climb() -> void:
 		canvas.add_child(panel)
 	follow(1.0)
 	process_physics_priority = 10
+
+func _physics_process(dt: float) -> void:
+	if not use_climb_map:
+		return
+	if Input.is_key_pressed(KEY_R):
+		return
+	if finished:
+		return
+	var move := Input.get_axis("player_left", "player_right")
+	if not started:
+		if move == 0 and not Input.is_action_just_pressed("player_jump"):
+			return
+		started = true
+		for group in rows.values():
+			for pad in group:
+				pad.set_physics_process(true)
+		crow.get_node("Pivot/AnimatedSprite2D").play("Jump")
+	clock += dt
+	crow.velocity.x = move * 415
+	crow.velocity.y = 1680 * dt
+	if move != 0:
+		crow.get_node("Pivot").scale.x = signf(move)
+	if Input.is_action_just_pressed("player_shoot"):
+		crow.call("shoot")
+	crow.move_and_slide()
+	crow.position.x = wrapf(crow.position.x, -60.0, 1020.0)
+	if crow.is_on_floor():
+		for i in crow.get_slide_collision_count():
+			var hit := crow.get_slide_collision(i)
+			var pad := hit.get_collider() as Ledge
+			if pad and hit.get_normal().y < -0.7:
+				pad.land(crow)
+				if pad.level > best:
+					best = pad.level
+					if best == 200 and not endless and rising:
+						surface = -best * Layout.STEP + 185
+					stream()
+				break
+	for shot in get_children():
+		if not str(shot.name).begins_with("ThrowCoin") and not shot.has_method("launch"):
+			continue
+		for group in rows.values():
+			for r in group:
+				if r.kind == "switch" and absf(shot.position.x - r.position.x) < r.span/2 and absf(shot.position.y) < 12:
+					r.enable(true)
+	var stage := Layout.tier(best, endless)
+	if rising:
+		var base := 82.0 if best >= 200 else 30.0
+		if endless:
+			base = minf(104, 28 + mini(best,200) * 0.32 + stage * 3)
+		var rate := 1.0 if clock < 5 else (1.5 if clock < 10 else 1.8)
+		var speed := base * rate * (0.78 if difficulty == 0 else 1.0)
+		surface = minf(surface - speed * dt, -best * Layout.STEP + maxi(340, 525 - stage * 24))
+	var feet := crow.position.y + 23.8
+	if feet >= surface:
+		get_tree().reload_current_scene()
+		return
+	if best >= Layout.LAST and not endless:
+		finished = true
+		peak = -best * Layout.STEP
+	follow(dt)
