@@ -164,7 +164,7 @@ func stream() -> void:
 	var lo := best
 	var hi := best + 8 if endless else mini(Layout.LAST, best + 8)
 	for n in rows.keys():
-		if n > lo:
+		if n < lo:
 			for old in rows[n]:
 				old.queue_free()
 			rows.erase(n)
@@ -185,7 +185,7 @@ func follow(dt: float) -> void:
 	var height := size_px.y / cam.zoom.y
 	var feet := crow.position.y + 23.8
 	var target := minf(-best * Layout.STEP, feet + 213)
-	peak == lerpf(peak, minf(peak, target), minf(1, dt * 10))
+	peak = lerpf(peak, minf(peak, target), minf(1, dt * 10))
 	cam.position = Vector2(480, maxf(peak, feet - height * 0.12) - height * 0.226)
 	for panel in [back, strip]:
 		panel.level = best
@@ -247,7 +247,7 @@ func _physics_process(dt: float) -> void:
 		crow.get_node("Pivot/AnimatedSprite2D").play("Jump")
 	clock += dt
 	crow.velocity.x = move * 415
-	crow.velocity.y = 1680 * dt
+	crow.velocity.y += 1680 * dt
 	if move != 0:
 		crow.get_node("Pivot").scale.x = signf(move)
 	if Input.is_action_just_pressed("player_shoot"):
@@ -267,11 +267,11 @@ func _physics_process(dt: float) -> void:
 					stream()
 				break
 	for shot in get_children():
-		if not str(shot.name).begins_with("ThrowCoin") and not shot.has_method("launch"):
+		if not str(shot.name).begins_with("ThrownCoin") and not shot.has_method("launch"):
 			continue
 		for group in rows.values():
 			for r in group:
-				if r.kind == "switch" and absf(shot.position.x - r.position.x) < r.span/2 and absf(shot.position.y) < 12:
+				if r.kind == "switch" and absf(shot.position.x - r.position.x) < r.span/2 and absf(shot.position.y - r.position.y) < 12:
 					r.enable(true)
 	var stage := Layout.tier(best, endless)
 	if rising:

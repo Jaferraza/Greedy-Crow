@@ -13,7 +13,7 @@ var kind: String
 var home: Vector2
 var span: float
 var age := 0.0
-var timer := 1.0
+var timer := -1.0
 var live := true
 var collider := CollisionShape2D.new()
 
